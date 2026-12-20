@@ -62,3 +62,10 @@ add_test(NAME unit COMMAND csvsift_tests)
 # The real program, end to end.
 add_test(NAME version COMMAND csvsift --version)
 set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "^csvsift ${PROJECT_VERSION}")
+
+# The examples in the README, run on examples/sales.csv (see their output with ctest -V).
+add_test(NAME example_stats COMMAND csvsift stats examples/sales.csv WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_test(NAME example_dedupe COMMAND csvsift dedupe examples/sales.csv --loose WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_test(NAME example_filter COMMAND csvsift filter examples/sales.csv --where "city=amman" --where "amount>500"
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_test(NAME example_clean COMMAND csvsift clean examples/sales.csv --latin-digits WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
