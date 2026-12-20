@@ -16,5 +16,5 @@ int main() {
         }
     }
     std::cout << check::registry().size() << " tests, " << check::failures << " failed checks\n";
-    return check::failures == 0 ? 0 : 1;
+    return check::failures == 0 && !check::registry().empty() ? 0 : 1;
 }
