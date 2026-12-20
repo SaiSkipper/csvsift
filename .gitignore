@@ -1,0 +1,9 @@
+build/
+out/
+.vs/
+.vscode/
+*.part
+bench/*.csv
+sales.csv
+__pycache__/
+.ruff_cache/
