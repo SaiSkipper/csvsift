@@ -77,3 +77,9 @@ TEST(numbers_are_shown_with_thousands_separators) {
     CHECK_EQ(text::format_count(0), "0");
     CHECK_EQ(text::format_count(1234567), "1,234,567");
 }
+
+TEST(width_gives_vowel_marks_no_room) {
+    CHECK_EQ(text::width("عمّان"), 4u);   // shadda
+    CHECK_EQ(text::width("مَدرَسة"), 5u);  // fatha twice
+    CHECK_EQ(text::width("e\xCC\x81"), 1u);  // e + combining acute accent
+}

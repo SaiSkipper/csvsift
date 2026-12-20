@@ -10,12 +10,39 @@ constexpr std::size_t kBufferSize = std::size_t{1} << 20;  // read 1 MiB at a ti
 
 Reader::Reader(std::istream& in, char delimiter) : in_(in), buffer_(kBufferSize) {
     fill();
-    if (end_ >= 3 && static_cast<unsigned char>(buffer_[0]) == 0xEF &&
-        static_cast<unsigned char>(buffer_[1]) == 0xBB && static_cast<unsigned char>(buffer_[2]) == 0xBF) {
+    const auto byte = [this](std::size_t i) { return static_cast<unsigned char>(buffer_[i]); };
+    if (end_ >= 2 && ((byte(0) == 0xFF && byte(1) == 0xFE) || (byte(0) == 0xFE && byte(1) == 0xFF))) {
+        throw Error("the file is UTF-16 text (Excel's \"Unicode Text\"); save it as \"CSV UTF-8\" and try again");
+    }
+    if (end_ >= 3 && byte(0) == 0xEF && byte(1) == 0xBB && byte(2) == 0xBF) {
         pos_ = 3;
         had_bom_ = true;
     }
-    delimiter_ = delimiter != 0 ? delimiter : sniff_delimiter(std::string_view(buffer_.data() + pos_, end_ - pos_));
+    char hinted = 0;
+    if (end_ - pos_ >= 5 && std::string_view(buffer_.data() + pos_, 4) == "sep=") {
+        const char d = buffer_[pos_ + 4];
+        const std::size_t after = pos_ + 5;
+        const bool line_ends = after == end_ || buffer_[after] == '\n' || buffer_[after] == '\r';
+        if (line_ends && (d == ',' || d == ';' || d == '\t' || d == '|')) {
+            hinted = d;
+            had_sep_line_ = true;
+            pos_ = after;
+            if (pos_ < end_ && buffer_[pos_] == '\r') {
+                ++pos_;
+            }
+            if (pos_ < end_ && buffer_[pos_] == '\n') {
+                ++pos_;
+            }
+            line_ = 2;
+        }
+    }
+    if (delimiter != 0) {
+        delimiter_ = delimiter;
+    } else if (hinted != 0) {
+        delimiter_ = hinted;
+    } else {
+        delimiter_ = sniff_delimiter(std::string_view(buffer_.data() + pos_, end_ - pos_));
+    }
 }
 
 // Replaces the buffer with the next block of input. Only called once the buffer is used up.
@@ -178,6 +205,11 @@ void Writer::write(const Row& row) {
     }
     line_ += "\r\n";
     out_.write(line_.data(), static_cast<std::streamsize>(line_.size()));
+}
+
+void Writer::write_sep_line() {
+    const char line[] = {'s', 'e', 'p', '=', delimiter_, '\r', '\n'};
+    out_.write(line, sizeof line);
 }
 
 void Writer::put_field(std::string_view field) {

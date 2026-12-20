@@ -44,7 +44,7 @@ constexpr std::string_view kUsage = R"(csvsift: clean, check and cut CSV files o
   --version            show the version
 
 Columns can be named loosely ("total amount" finds "Total Amount") or by number (1 = first).
-The output keeps the input's delimiter and its UTF-8 byte order mark, if it had one.
+The output keeps the input's delimiter, and its UTF-8 byte order mark and Excel "sep=" line if it had them.
 Exit codes: 0 done, 1 a problem with the data or a file, 2 a wrong command line.
 )";
 
@@ -186,6 +186,9 @@ void execute(const Command& c, Reader& reader, std::ostream& out, std::ostream& 
         return;
     }
     Writer writer(out, reader.delimiter(), reader.had_bom());
+    if (reader.had_sep_line()) {
+        writer.write_sep_line();
+    }
     Counts counts;
     if (c.name == "clean") {
         counts = clean(reader, writer, c.latin_digits);
@@ -251,8 +254,12 @@ void run(const Command& c, std::istream& in, std::ostream& out, std::ostream& er
 }  // namespace
 
 int run_cli(const std::vector<std::string>& args, std::istream& in, std::ostream& out, std::ostream& err) {
+    if (!args.empty() && args[0] == "help") {
+        out << kUsage;
+        return 0;
+    }
     for (const std::string& a : args) {
-        if (a == "-h" || a == "--help" || a == "help") {
+        if (a == "-h" || a == "--help") {
             out << kUsage;
             return 0;
         }

@@ -153,3 +153,42 @@ TEST(what_is_written_reads_back_the_same) {
     const std::vector<Row> rows{{"id", "note"}, {"1", "a, \"b\"\r\nc"}, {"2", ""}, {"3", "عربي"}};
     CHECK_EQ(read_all(write_all(rows)), rows);
 }
+
+TEST(refuses_utf16_files_with_a_clear_message) {
+    for (const std::string& start : {std::string("\xFF\xFE", 2), std::string("\xFE\xFF", 2)}) {
+        std::istringstream in(start + std::string("a\0,\0b\0", 6));
+        try {
+            Reader reader(in);
+            CHECK(false);
+        } catch (const csvsift::Error& e) {
+            CHECK(std::string(e.what()).find("CSV UTF-8") != std::string::npos);
+        }
+    }
+}
+
+TEST(reads_excels_sep_line_as_the_delimiter_not_as_data) {
+    std::istringstream in("\xEF\xBB\xBFsep=;\r\nname;amount\r\nSara;1,5\r\n");
+    Reader reader(in);
+    Row row;
+    CHECK(reader.next(row));
+    CHECK_EQ(row, (Row{"name", "amount"}));
+    CHECK_EQ(reader.line(), 2u);
+    CHECK(reader.next(row));
+    CHECK_EQ(row, (Row{"Sara", "1,5"}));
+    CHECK_EQ(reader.delimiter(), ';');
+    CHECK(reader.had_sep_line());
+    CHECK(reader.had_bom());
+}
+
+TEST(a_first_line_that_only_looks_like_a_sep_line_is_data) {
+    CHECK_EQ(read_all("sep=x\n1\n"), (std::vector<Row>{{"sep=x"}, {"1"}}));
+    CHECK_EQ(read_all("sep=;a\n1\n")[0], (Row{"sep=", "a"}));
+}
+
+TEST(writer_writes_a_sep_line) {
+    std::ostringstream out;
+    Writer writer(out, ';');
+    writer.write_sep_line();
+    writer.write({"a", "b"});
+    CHECK_EQ(out.str(), "sep=;\r\na;b\r\n");
+}

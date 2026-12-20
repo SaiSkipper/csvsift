@@ -27,7 +27,8 @@ std::string fold(std::string_view s);
 // anything else, including an empty cell, "N/A", "1,5" (ambiguous), "inf" and "nan".
 std::optional<double> parse_number(std::string_view s);
 
-// Width in a terminal: one per character (UTF-8 code point), not per byte.
+// Width in a terminal: one per character, not per byte; vowel marks such as the shadda in
+// عمّان take none.
 std::size_t width(std::string_view s);
 
 // 1234567.5 -> "1,234,567.5", with at most two decimals.

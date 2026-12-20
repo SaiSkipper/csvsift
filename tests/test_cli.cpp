@@ -161,3 +161,28 @@ TEST(stats_on_a_file) {
     CHECK_EQ(r.code, 0);
     CHECK(contains(r.out, "rows: 2   columns: 2   delimiter: semicolon"));
 }
+
+TEST(the_word_help_as_a_value_is_just_a_value) {
+    const Run r = cli({"select", "-", "--columns", "help"}, "help,x\n1,2\n");
+    CHECK_EQ(r.code, 0);
+    CHECK_EQ(r.out, "help\r\n1\r\n");
+    CHECK(contains(cli({"help"}).out, "csvsift stats"));
+}
+
+TEST(keeps_excels_sep_line_in_the_output) {
+    const Run r = cli({"dedupe", "-"}, "sep=;\na;b\n1;2\n1;2\n");
+    CHECK_EQ(r.code, 0);
+    CHECK_EQ(r.out, "sep=;\r\na;b\r\n1;2\r\n");
+}
+
+TEST(a_utf16_file_exits_with_1_and_leaves_no_output) {
+    Folder folder;
+    const fs::path input = folder.path / "unicode.txt";
+    const fs::path output = folder.path / "out.csv";
+    write_file(input, std::string("\xFF\xFE" "a\0", 4));
+    const Run r = cli({"clean", utf8(input), "-o", utf8(output)});
+    CHECK_EQ(r.code, 1);
+    CHECK(contains(r.err, "UTF-16"));
+    CHECK(!fs::exists(output));
+    CHECK(!fs::exists(folder.path / "out.csv.part"));
+}

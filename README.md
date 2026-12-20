@@ -112,8 +112,10 @@ The program is `build/csvsift` (`build\Release\csvsift.exe` on Windows).
   time, reusing the same strings. It scans each block for the next delimiter instead of going
   byte by byte, which is where the speed comes from.
 - **Real-world CSV.** Quoted fields may hold commas, line breaks and doubled quotes
-  (RFC 4180). Lines may end in `\n`, `\r\n` or `\r`. A UTF-8 byte order mark is skipped and
-  written back, so Excel still shows Arabic correctly. The delimiter (`,` `;` tab `|`) is found
+  (RFC 4180). Lines may end in `\n`, `\r\n` or `\r`. A UTF-8 byte order mark and Excel's `sep=;`
+  first line are understood and written back, so Excel still shows Arabic correctly and splits
+  the columns right. UTF-16 files (Excel's "Unicode Text") are refused with a message saying
+  to save them as CSV UTF-8, instead of being read as garbage. The delimiter (`,` `;` tab `|`) is found
   from the first line, so files that Excel saved with `;` (its default in many countries) work too.
 - **Numbers as people write them.** `1,250.75`, `-3.5` and `١٬٢٥٠٫٧٥` are numbers. `1,5`,
   `N/A` and `$5` are not, and a text cell never passes a number test such as `amount>0`.
@@ -124,7 +126,7 @@ The program is `build/csvsift` (`build\Release\csvsift.exe` on Windows).
 
 ## Tests
 
-53 tests cover the parser (including fields that cross the 1 MiB block boundary), the
+61 tests cover the parser (including fields that cross the 1 MiB block boundary), the
 number and Arabic text rules, every command, and the whole command line run in the same
 process, Arabic file names included. CI builds with warnings as errors on GCC and MSVC, runs
 the tests under AddressSanitizer and UndefinedBehaviorSanitizer, and runs the examples above

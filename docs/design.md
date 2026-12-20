@@ -34,7 +34,7 @@ from the command line, on files of any size, in one pass and a small, fixed amou
 2. **Memory-map the file.** Fast, but platform-specific code, no standard input, and the
    operating system still has to page in the whole file.
 3. **Stream it in blocks with a small state machine (chosen).** Works the same on every
-   platform and on standard input, uses about 1 MiB however big the file is, and scanning a
+   platform and on standard input, reads into a fixed 1 MiB buffer however big the file is, and scanning a
    block for the next delimiter is as fast as the disk can deliver.
 
 ## Shape of the code
