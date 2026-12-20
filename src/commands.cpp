@@ -319,7 +319,7 @@ void stats(Reader& in, std::ostream& out) {
         const std::string type = type_of(c);
         Row line{column_name(header, i), text::format_count(c.filled), text::format_count(rows - c.filled),
                  c.too_many ? text::format_count(kDistinctLimit) + "+" : text::format_count(c.distinct.size()), type};
-        if (type == "number") {
+        if (c.numbers > 0) {  // "mixed" columns too: the note below names the cell that isn't a number
             line.push_back(text::format_number(c.min));
             line.push_back(text::format_number(c.max));
             line.push_back(text::format_number(c.sum));

@@ -23,8 +23,8 @@ struct Counts {
 };
 
 // Prints a health check of every column: how many cells are filled and distinct, whether
-// the values are numbers, and the min, max, sum and mean of number columns. Points at the
-// first value that isn't a number in a column that is mostly numbers.
+// the values are numbers, and the min, max, sum and mean of the numbers in each column.
+// For a column that mixes numbers and text, names the first cell that isn't a number.
 void stats(Reader& in, std::ostream& out);
 
 // Tidies every cell (see text::clean), pads short rows to the header's width and drops

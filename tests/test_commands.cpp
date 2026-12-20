@@ -159,7 +159,7 @@ TEST(stats_describes_every_column) {
     const std::string report = stats_of(kSales);
     CHECK(report.find("rows: 5   columns: 4   delimiter: comma") != std::string::npos);
     CHECK(report.find("amount: 4 of 5 values are numbers; \"N/A\" on line 5 is not.") != std::string::npos);
-    CHECK(report.find("mixed") != std::string::npos);
+    CHECK(report.find("mixed   99.5  1,500  3,600   900") != std::string::npos);  // the numbers of a mixed column
     CHECK(report.find("text") != std::string::npos);
 }
 
