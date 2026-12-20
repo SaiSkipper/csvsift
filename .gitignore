@@ -4,6 +4,6 @@ out/
 .vscode/
 *.part
 bench/*.csv
-sales.csv
+/sales.csv
 __pycache__/
 .ruff_cache/
