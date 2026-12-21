@@ -119,7 +119,9 @@ cmake --build build --config Release
 ctest --test-dir build -C Release
 ```
 
-The program is `build/csvsift` (`build\Release\csvsift.exe` on Windows).
+The program is `build/csvsift` (`build\Release\csvsift.exe` on Windows). Every CI run also
+keeps the built program for Linux and Windows for 30 days: open the run under Actions and
+download it from Artifacts.
 
 ## How it works
 

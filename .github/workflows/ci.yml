@@ -26,6 +26,15 @@ jobs:
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCSVSIFT_WERROR=ON
       - run: cmake --build build --config Release --parallel
       - run: ctest --test-dir build -C Release --output-on-failure --verbose
+      # The built program, to download from the run's page.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: csvsift-${{ runner.os }}
+          path: |
+            build/csvsift
+            build/Release/csvsift.exe
+          if-no-files-found: error
+          retention-days: 30
 
   sanitizers:
     name: tests under AddressSanitizer and UBSan
