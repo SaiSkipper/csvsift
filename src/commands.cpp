@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cstdio>
 #include <cstring>
 #include <optional>
 #include <system_error>
+#include <unordered_map>
 #include <unordered_set>
 
 #include "text.hpp"
@@ -52,6 +54,16 @@ std::vector<std::size_t> find_columns(const Row& header, const std::vector<std::
         found.push_back(find_column(header, name));
     }
     return found;
+}
+
+// Adds one field to a row key as its length and then its bytes, so that "ab","c" and
+// "a","bc" can never be mistaken for each other.
+void add_to_key(std::string& key, const std::string& part) {
+    const std::size_t size = part.size();
+    char size_bytes[sizeof size];
+    std::memcpy(size_bytes, &size, sizeof size);
+    key.append(size_bytes, sizeof size);
+    key += part;
 }
 
 void count_ragged(const Row& row, const Row& header, Counts& counts) {
@@ -376,17 +388,13 @@ Counts dedupe(Reader& in, Writer& out, const std::vector<std::string>& by, bool 
     const std::vector<std::size_t> keys = find_columns(header, by);
     out.write(header);
 
-    // A row's key is its fields, each written as its length and then its bytes, so that
-    // "ab","c" and "a","bc" can never be mistaken for each other.
     std::string key;
     const auto add = [&key, loose](const std::string& value) {
-        const std::string folded = loose ? text::fold(value) : std::string();
-        const std::string& part = loose ? folded : value;
-        const std::size_t size = part.size();
-        char size_bytes[sizeof size];
-        std::memcpy(size_bytes, &size, sizeof size);
-        key.append(size_bytes, sizeof size);
-        key += part;
+        if (loose) {
+            add_to_key(key, text::fold(value));
+        } else {
+            add_to_key(key, value);
+        }
     };
 
     std::unordered_set<std::string> seen;
@@ -431,6 +439,70 @@ Counts filter(Reader& in, Writer& out, const std::vector<std::string>& condition
             out.write(row);
             ++counts.rows_out;
         }
+    }
+    return counts;
+}
+
+Counts count(Reader& in, Writer& out, const std::vector<std::string>& by, bool loose, std::size_t top) {
+    const Row header = read_header(in);
+    if (by.empty()) {
+        throw Error("count needs the columns to count, like --by \"City\"");
+    }
+    const std::vector<std::size_t> keys = find_columns(header, by);
+
+    struct Group {
+        Row values;  // as first seen
+        std::size_t rows = 0;
+    };
+    std::vector<Group> groups;
+    std::unordered_map<std::string, std::size_t> index;  // key -> position in groups
+    Counts counts;
+    std::string key;
+    Row row;
+    while (in.next(row)) {
+        count_ragged(row, header, counts);
+        key.clear();
+        for (const std::size_t k : keys) {
+            const std::string& value = cell(row, k);
+            if (loose) {
+                add_to_key(key, text::fold(value));
+            } else {
+                add_to_key(key, value);
+            }
+        }
+        const auto [at, added] = index.try_emplace(key, groups.size());
+        if (added) {
+            Row values;
+            values.reserve(keys.size());
+            for (const std::size_t k : keys) {
+                values.push_back(cell(row, k));
+            }
+            groups.push_back({std::move(values), 0});
+        }
+        ++groups[at->second].rows;
+    }
+    std::unordered_map<std::string, std::size_t>().swap(index);
+    std::stable_sort(groups.begin(), groups.end(),
+                     [](const Group& a, const Group& b) { return a.rows > b.rows; });
+
+    Row line;
+    for (const std::size_t k : keys) {
+        line.push_back(header[k]);
+    }
+    line.push_back("count");
+    line.push_back("share");
+    out.write(line);
+    counts.distinct = groups.size();
+    const std::size_t shown = top == 0 ? groups.size() : std::min(top, groups.size());
+    for (std::size_t g = 0; g < shown; ++g) {
+        line = groups[g].values;
+        line.push_back(std::to_string(groups[g].rows));
+        char share[32];
+        std::snprintf(share, sizeof share, "%.1f%%",
+                      100.0 * static_cast<double>(groups[g].rows) / static_cast<double>(counts.rows_in));
+        line.push_back(share);
+        out.write(line);
+        ++counts.rows_out;
     }
     return counts;
 }

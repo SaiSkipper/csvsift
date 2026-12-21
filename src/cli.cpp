@@ -1,5 +1,6 @@
 #include "cli.hpp"
 
+#include <charconv>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -31,12 +32,15 @@ constexpr std::string_view kUsage = R"(csvsift: clean, check and cut CSV files o
   csvsift filter FILE --where CONDITION...     keep matching rows
                       [--any]
   csvsift select FILE --columns COLUMNS        keep some columns, in this order
+  csvsift count  FILE --by COLUMNS [--loose]   how often each value appears, most common first
+                      [--top N]
 
   FILE                 a CSV file, or - to read standard input
   -o, --output OUT     write the result to OUT instead of standard output
   -d, --delimiter D    the input's delimiter: , ; | or tab (found from the first line if not given)
-  --by COLUMNS         compare only these columns, e.g. --by "Name,Phone"
+  --by COLUMNS         dedupe: compare only these columns; count: the columns to count. e.g. --by "Name,Phone"
   --loose              compare ignoring case, extra spaces and Arabic spelling variants (أ/ا, ة/ه, ى/ي)
+  --top N              count: only the N most common values
   --where CONDITION    COLUMN op VALUE, op one of = != > >= < <= ~ (contains), e.g. --where "Amount>100"
                        Give it more than once to need all of them, or add --any to need one.
   --latin-digits       write Arabic-Indic digits (٠١٢ ...) as 0-9
@@ -64,6 +68,7 @@ struct Command {
     bool any = false;
     bool loose = false;
     bool latin_digits = false;
+    std::size_t top = 0;
 };
 
 std::vector<std::string> split_list(const std::string& list) {
@@ -92,14 +97,25 @@ char parse_delimiter(const std::string& d) {
     throw UsageError("the delimiter must be , ; | or tab, not '" + d + "'");
 }
 
+std::size_t parse_top(const std::string& n) {
+    std::size_t top = 0;
+    const char* last = n.data() + n.size();
+    const auto [stop, error] = std::from_chars(n.data(), last, top);
+    if (n.empty() || error != std::errc{} || stop != last || top == 0) {
+        throw UsageError("--top needs a whole number above 0, not '" + n + "'");
+    }
+    return top;
+}
+
 Command parse(const std::vector<std::string>& args) {
     if (args.empty()) {
-        throw UsageError("say what to do: stats, clean, dedupe, filter or select");
+        throw UsageError("say what to do: stats, clean, dedupe, filter, select or count");
     }
     Command c;
     c.name = args[0];
-    if (c.name != "stats" && c.name != "clean" && c.name != "dedupe" && c.name != "filter" && c.name != "select") {
-        throw UsageError("there is no command '" + c.name + "'; use stats, clean, dedupe, filter or select");
+    if (c.name != "stats" && c.name != "clean" && c.name != "dedupe" && c.name != "filter" && c.name != "select" &&
+        c.name != "count") {
+        throw UsageError("there is no command '" + c.name + "'; use stats, clean, dedupe, filter, select or count");
     }
     for (std::size_t i = 1; i < args.size(); ++i) {
         const std::string& a = args[i];
@@ -113,12 +129,14 @@ Command parse(const std::vector<std::string>& args) {
             c.output = value();
         } else if (a == "-d" || a == "--delimiter") {
             c.delimiter = parse_delimiter(value());
-        } else if (a == "--by" && c.name == "dedupe") {
+        } else if (a == "--by" && (c.name == "dedupe" || c.name == "count")) {
             for (std::string& column : split_list(value())) {
                 c.by.push_back(std::move(column));
             }
-        } else if (a == "--loose" && c.name == "dedupe") {
+        } else if (a == "--loose" && (c.name == "dedupe" || c.name == "count")) {
             c.loose = true;
+        } else if (a == "--top" && c.name == "count") {
+            c.top = parse_top(value());
         } else if (a == "--where" && c.name == "filter") {
             c.where.push_back(value());
         } else if (a == "--any" && c.name == "filter") {
@@ -143,6 +161,9 @@ Command parse(const std::vector<std::string>& args) {
     if (c.name == "filter" && c.where.empty()) {
         throw UsageError("filter needs at least one --where, like --where \"Amount>100\"");
     }
+    if (c.name == "count" && c.by.empty()) {
+        throw UsageError("count needs --by, like --by \"City\"");
+    }
     if (c.name == "select" && c.columns.empty()) {
         throw UsageError("select needs --columns, like --columns \"Name,Phone\"");
     }
@@ -163,6 +184,12 @@ void report(const Command& c, const Counts& n, std::ostream& err) {
         err << "csvsift: kept " << written << " of " << read << " rows\n";
     } else if (c.name == "select") {
         err << "csvsift: wrote " << written << " rows\n";
+    } else if (c.name == "count") {
+        err << "csvsift: counted " << read << " rows: " << text::format_count(n.distinct) << " different values";
+        if (n.rows_out < n.distinct) {
+            err << "; showing the top " << written;
+        }
+        err << '\n';
     } else {
         err << "csvsift: cleaned " << read << " rows";
         if (n.rows_in != n.rows_out) {
@@ -196,6 +223,8 @@ void execute(const Command& c, Reader& reader, std::ostream& out, std::ostream& 
         counts = dedupe(reader, writer, c.by, c.loose);
     } else if (c.name == "filter") {
         counts = filter(reader, writer, c.where, c.any);
+    } else if (c.name == "count") {
+        counts = count(reader, writer, c.by, c.loose, c.top);
     } else {
         counts = select(reader, writer, c.columns);
     }

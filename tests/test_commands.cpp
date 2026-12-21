@@ -45,6 +45,11 @@ Result filter(const std::string& input, const std::vector<std::string>& conditio
     return run(input, [&](Reader& r, Writer& w) { return csvsift::filter(r, w, conditions, any); });
 }
 
+Result count(const std::string& input, const std::vector<std::string>& by, bool loose = false,
+             std::size_t top = 0) {
+    return run(input, [&](Reader& r, Writer& w) { return csvsift::count(r, w, by, loose, top); });
+}
+
 const std::string kSales =
     "id,city,amount,date\n"
     "1,Amman,1500,2024-01-10\n"
@@ -130,6 +135,44 @@ TEST(filter_explains_a_condition_it_cannot_read) {
     CHECK_THROWS(filter(kSales, {">100"}));
     CHECK_THROWS(filter(kSales, {"amount!100"}));
     CHECK_THROWS(filter(kSales, {"price>100"}));
+}
+
+TEST(count_lists_each_value_most_common_first) {
+    const Result r = count("city,amount\nAqaba,1\nAmman,2\nIrbid,3\nAmman,4\nIrbid,5\nAmman,6\n", {"city"});
+    CHECK_EQ(r.text, "city,count,share\r\nAmman,3,50.0%\r\nIrbid,2,33.3%\r\nAqaba,1,16.7%\r\n");
+    CHECK_EQ(r.counts.rows_in, 6u);
+    CHECK_EQ(r.counts.rows_out, 3u);
+    CHECK_EQ(r.counts.distinct, 3u);
+}
+
+TEST(count_keeps_first_seen_order_for_equal_counts) {
+    const Result r = count("c\nb\na\nb\na\n", {"c"});
+    CHECK_EQ(r.text, "c,count,share\r\nb,2,50.0%\r\na,2,50.0%\r\n");
+}
+
+TEST(count_loose_groups_spellings_under_the_first_seen) {
+    const std::string input = "city\nAmman\n amman \nالأردن\nالاردن\nAMMAN\n";
+    CHECK_EQ(count(input, {"city"}).counts.distinct, 5u);
+    CHECK_EQ(count(input, {"city"}, true).text, "city,count,share\r\nAmman,3,60.0%\r\nالأردن,2,40.0%\r\n");
+}
+
+TEST(count_by_several_columns_and_top) {
+    const std::string input = "city,type\nAmman,a\nAmman,b\nAmman,a\nIrbid,a\n";
+    const Result r = count(input, {"city", "type"}, false, 1);
+    CHECK_EQ(r.text, "city,type,count,share\r\nAmman,a,2,50.0%\r\n");
+    CHECK_EQ(r.counts.rows_out, 1u);
+    CHECK_EQ(r.counts.distinct, 3u);
+}
+
+TEST(count_shows_empty_cells_and_short_rows_as_empty) {
+    const Result r = count("a,b\n1,x\n2\n3,\n", {"b"});
+    CHECK_EQ(r.text, "b,count,share\r\n,2,66.7%\r\nx,1,33.3%\r\n");
+    CHECK_EQ(r.counts.ragged, 1u);
+}
+
+TEST(count_needs_a_column) {
+    CHECK_THROWS(count("a\n1\n", {}));
+    CHECK_THROWS(count("a\n1\n", {"b"}));
 }
 
 TEST(select_picks_columns_in_the_given_order) {

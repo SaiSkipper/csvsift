@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(csvsift VERSION 0.1.0 DESCRIPTION "Clean, check and cut CSV files of any size" LANGUAGES CXX)
+project(csvsift VERSION 0.2.0 DESCRIPTION "Clean, check and cut CSV files of any size" LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -67,5 +67,7 @@ set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "^csvsift ${PROJ
 add_test(NAME example_stats COMMAND csvsift stats examples/sales.csv WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME example_dedupe COMMAND csvsift dedupe examples/sales.csv --loose WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME example_filter COMMAND csvsift filter examples/sales.csv --where "city=amman" --where "amount>500"
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_test(NAME example_count COMMAND csvsift count examples/sales.csv --by city --loose
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME example_clean COMMAND csvsift clean examples/sales.csv --latin-digits WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})

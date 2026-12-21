@@ -18,6 +18,7 @@ csvsift does the usual clean-up jobs, one command each.
 | `dedupe` | keeps the first of each repeated row, comparing whole rows or `--by` some columns; `--loose` ignores case, extra spaces and Arabic spelling variants (أ/ا, ة/ه, ى/ي) |
 | `filter` | keeps rows that meet conditions like `--where "amount>500"` or `--where "city=عمان"` |
 | `select` | keeps some columns, in the order given |
+| `count` | how often each value of a column appears, most common first, with its share; `--loose` groups spellings of the same value, `--top N` keeps the N most common |
 
 ## Examples
 
@@ -66,6 +67,20 @@ order_id,date,city,customer,amount
 csvsift: kept 2 of 10 rows
 ```
 
+How many orders came from each city, counting `Amman`, ` Amman ` and `amman` as one:
+
+```text
+$ csvsift count examples/sales.csv --by city --loose
+city,count,share
+Amman,4,40.0%
+إربد,2,20.0%
+العقبة,1,10.0%
+الزرقاء,1,10.0%
+مادبا,1,10.0%
+Irbid,1,10.0%
+csvsift: counted 10 rows: 6 different values
+```
+
 A command reads standard input when the file is `-` and writes standard output without `-o`,
 so commands chain:
 
@@ -89,8 +104,8 @@ a GitHub Actions Ubuntu runner, fastest of three runs:
 | select 3 columns | 0.35 s | 0.94 s | 11 MB | 211 MB |
 
 `filter`, `select` and `clean` keep only the current row in memory, so their memory doesn't
-grow with the file. `dedupe` has to remember each distinct row it has seen, and `stats`
-counts distinct values exactly up to 100,000 per column. To measure it again: Actions → ci →
+grow with the file. `dedupe` has to remember each distinct row it has seen, `count` each
+distinct value, and `stats` counts distinct values exactly up to 100,000 per column. To measure it again: Actions → ci →
 Run workflow, with the benchmark box ticked.
 
 ## Build
@@ -126,7 +141,7 @@ The program is `build/csvsift` (`build\Release\csvsift.exe` on Windows).
 
 ## Tests
 
-61 tests cover the parser (including fields that cross the 1 MiB block boundary), the
+68 tests cover the parser (including fields that cross the 1 MiB block boundary), the
 number and Arabic text rules, every command, and the whole command line run in the same
 process, Arabic file names included. CI builds with warnings as errors on GCC and MSVC, runs
 the tests under AddressSanitizer and UndefinedBehaviorSanitizer, and runs the examples above
@@ -139,7 +154,7 @@ so nothing needs downloading.
 |---|---|
 | `src/csv.hpp` | `Reader` and `Writer` |
 | `src/text.hpp` | cell tidying, loose matching, reading numbers |
-| `src/commands.hpp` | the five commands, each working on a `Reader` and a `Writer` |
+| `src/commands.hpp` | the six commands, each working on a `Reader` and a `Writer` |
 | `src/cli.hpp` | the command line, as a function the tests can call |
 | `src/main.cpp` | `main()`, plus UTF-8 arguments and binary standard streams on Windows |
 | `docs/design.md` | why it's built this way, and what it doesn't try to do |

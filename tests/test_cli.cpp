@@ -83,6 +83,10 @@ TEST(a_wrong_command_line_exits_with_2_and_says_why) {
     CHECK_EQ(cli({"clean", "a.csv", "--loose"}).code, 2);
     CHECK_EQ(cli({"filter", "a.csv"}).code, 2);
     CHECK_EQ(cli({"select", "a.csv"}).code, 2);
+    CHECK_EQ(cli({"count", "a.csv"}).code, 2);
+    CHECK_EQ(cli({"count", "a.csv", "--by", "x", "--top", "0"}).code, 2);
+    CHECK_EQ(cli({"count", "a.csv", "--by", "x", "--top", "five"}).code, 2);
+    CHECK_EQ(cli({"filter", "a.csv", "--where", "a=1", "--top", "3"}).code, 2);
     CHECK_EQ(cli({"stats", "a.csv", "-o"}).code, 2);
     CHECK_EQ(cli({"stats", "a.csv", "-d", "x"}).code, 2);
     const Run r = cli({"filter", "a.csv"});
@@ -185,4 +189,11 @@ TEST(a_utf16_file_exits_with_1_and_leaves_no_output) {
     CHECK(contains(r.err, "UTF-16"));
     CHECK(!fs::exists(output));
     CHECK(!fs::exists(folder.path / "out.csv.part"));
+}
+
+TEST(count_from_standard_input) {
+    const Run r = cli({"count", "-", "--by", "city", "--top", "1"}, "city\nAmman\nIrbid\nAmman\n");
+    CHECK_EQ(r.code, 0);
+    CHECK_EQ(r.out, "city,count,share\r\nAmman,2,66.7%\r\n");
+    CHECK_EQ(r.err, "csvsift: counted 3 rows: 2 different values; showing the top 1\n");
 }

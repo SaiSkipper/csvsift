@@ -10,9 +10,11 @@ from the command line, on files of any size, in one pass and a small, fixed amou
 
 ## Goals
 
-- Five jobs: `stats` (a health check of every column), `clean`, `dedupe`, `filter`, `select`.
-- Any file size: read in 1 MiB blocks, one row at a time. Only `dedupe` keeps something per
-  row (the keys it has seen), and `stats` stops counting distinct values at 100,000.
+- Six jobs: `stats` (a health check of every column), `clean`, `dedupe`, `filter`, `select`,
+  `count` (how often each value appears).
+- Any file size: read in 1 MiB blocks, one row at a time. Only `dedupe` and `count` keep something
+  per distinct row or value (the keys they have seen), and `stats` stops counting distinct values
+  at 100,000.
 - Real-world CSV: RFC 4180 quoting, `\n`, `\r\n` or `\r` line ends, a UTF-8 byte order mark,
   `,` `;` tab or `|` as the delimiter (found from the first line).
 - Arabic as a first-class case: Arabic-Indic digits and separators read as numbers
@@ -41,7 +43,7 @@ from the command line, on files of any size, in one pass and a small, fixed amou
 
 - `csv.hpp` — `Reader` (streaming parser) and `Writer` (RFC 4180 quoting).
 - `text.hpp` — cell tidying, loose folding for comparisons, number reading.
-- `commands.hpp` — the five jobs, each taking a `Reader` and a `Writer`, so tests run them on
+- `commands.hpp` — the six jobs, each taking a `Reader` and a `Writer`, so tests run them on
   strings.
 - `cli.hpp` — `run_cli(args, stdin, stdout, stderr)`: the whole command line, testable in the
   same process. `main.cpp` only adds the Windows-specific setup.

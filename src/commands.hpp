@@ -8,7 +8,7 @@
 
 #include "csv.hpp"
 
-// The five jobs. Each reads the header and then every row from a Reader, so the same code
+// The six jobs. Each reads the header and then every row from a Reader, so the same code
 // runs on a 10 GB file, on standard input and on a string in a test.
 namespace csvsift {
 
@@ -20,6 +20,7 @@ struct Counts {
     std::size_t rows_in = 0;   // data rows read, the header not counted
     std::size_t rows_out = 0;  // data rows written
     std::size_t ragged = 0;    // rows with a different number of fields than the header
+    std::size_t distinct = 0;  // count: how many different values there were
 };
 
 // Prints a health check of every column: how many cells are filled and distinct, whether
@@ -40,6 +41,13 @@ Counts dedupe(Reader& in, Writer& out, const std::vector<std::string>& by, bool 
 // other text compares loosely for = != ~ and as text for the others (which orders dates
 // written 2024-03-01 correctly). A cell that isn't a number never passes a number test.
 Counts filter(Reader& in, Writer& out, const std::vector<std::string>& conditions, bool any);
+
+// Counts how often each value of the `by` columns appears (each combination, with several
+// columns) and writes one row per value: the value, how many rows have it, and their share of
+// all rows. Most common first; equal counts keep the order they were first seen in. `loose`
+// groups folded values (see text::fold) under the first spelling seen. `top` keeps only that
+// many rows, 0 keeping all. Memory grows with the number of different values, not of rows.
+Counts count(Reader& in, Writer& out, const std::vector<std::string>& by, bool loose, std::size_t top);
 
 // Writes only the named columns, in the order given.
 Counts select(Reader& in, Writer& out, const std::vector<std::string>& columns);
