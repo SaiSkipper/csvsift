@@ -83,3 +83,9 @@ TEST(width_gives_vowel_marks_no_room) {
     CHECK_EQ(text::width("مَدرَسة"), 5u);  // fatha twice
     CHECK_EQ(text::width("e\xCC\x81"), 1u);  // e + combining acute accent
 }
+
+TEST(clean_writes_arabic_number_separators_as_latin_too) {
+    CHECK_EQ(text::clean("١٬٢٥٠٫٧٥", true), "1,250.75");
+    CHECK_EQ(text::clean("١٬٢٥٠٫٧٥"), "١٬٢٥٠٫٧٥");
+    CHECK_EQ(text::clean("أ٫ب ٥٫", true), "أ٫ب 5٫");  // only between digits
+}

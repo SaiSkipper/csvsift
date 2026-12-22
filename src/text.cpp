@@ -158,6 +158,13 @@ std::string clean(std::string_view s, bool latin_digits) {
                 i += 2;
                 continue;
             }
+            const bool decimal = pair_at(s, i, 0xD9, 0xAB);
+            if ((decimal || pair_at(s, i, 0xD9, 0xAC)) && !out.empty() && is_digit(out.back()) && i + 2 < s.size() &&
+                (is_digit(s[i + 2]) || arabic_digit_at(s, i + 2) != 0)) {
+                out.push_back(decimal ? '.' : ',');
+                i += 2;
+                continue;
+            }
         }
         out.push_back(s[i]);
         ++i;

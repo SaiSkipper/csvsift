@@ -185,7 +185,14 @@ struct Condition {
     std::string tidy;     // cleaned, for ordering text
     std::string folded;   // folded, for = != ~
     std::optional<double> number;
+    bool code = false;  // digits that name something, like 007 or a card number, not an amount
 };
+
+// Codes are compared digit by digit: a double keeps about 15 digits, and has no leading zeros.
+bool is_code(const std::string& folded) {
+    const bool digits = std::all_of(folded.begin(), folded.end(), [](char c) { return c >= '0' && c <= '9'; });
+    return digits && (folded.size() > 15 || (folded.size() > 1 && folded[0] == '0'));
+}
 
 Condition parse_condition(const Row& header, const std::string& written) {
     const std::size_t at = written.find_first_of("=!<>~");
@@ -224,6 +231,7 @@ Condition parse_condition(const Row& header, const std::string& written) {
     c.tidy = text::clean(c.value);
     c.folded = text::fold(c.value);
     c.number = text::parse_number(c.value);
+    c.code = is_code(c.folded);
     return c;
 }
 
@@ -253,14 +261,15 @@ bool matches(const Condition& c, const Row& row) {
     if (c.op == Op::Contains) {
         return text::fold(value).find(c.folded) != std::string::npos;
     }
-    if (c.number) {
+    const bool equality = c.op == Op::Equal || c.op == Op::NotEqual;
+    if (c.number && !(c.code && equality)) {
         const std::optional<double> x = text::parse_number(value);
         if (!x) {
             return c.op == Op::NotEqual;  // "N/A" is not 100, and it is not more or less than 100
         }
         return compare(c.op, *x, *c.number);
     }
-    if (c.op == Op::Equal || c.op == Op::NotEqual) {
+    if (equality) {
         return compare(c.op, text::fold(value), c.folded);
     }
     return compare(c.op, text::clean(value), c.tidy);

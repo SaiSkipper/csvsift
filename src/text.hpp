@@ -14,7 +14,8 @@ std::string_view trim(std::string_view s);
 
 // Tidies one cell: trims it, turns every run of spaces, tabs and line breaks into one space,
 // and drops invisible marks (zero-width space, left-to-right and right-to-left marks, byte
-// order marks). With latin_digits, Arabic-Indic digits (٠-٩ and ۰-۹) become 0-9.
+// order marks). With latin_digits, Arabic-Indic digits (٠-٩ and ۰-۹) become 0-9,
+// and the Arabic separators in a number (٬ ٫) become , and .
 std::string clean(std::string_view s, bool latin_digits = false);
 
 // A form for comparing names and values loosely: cleaned, Latin letters in lower case,

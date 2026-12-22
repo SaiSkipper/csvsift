@@ -14,7 +14,7 @@ csvsift does the usual clean-up jobs, one command each.
 | command | what it does |
 |---|---|
 | `stats` | a health check of every column: filled, empty, distinct values, numbers or text, min / max / sum / mean, and the first cell that breaks a number column |
-| `clean` | trims cells, turns runs of spaces and line breaks into one space, removes invisible marks, drops empty rows, pads short rows; `--latin-digits` writes ٠١٢ as 012 |
+| `clean` | trims cells, turns runs of spaces and line breaks into one space, removes invisible marks, drops empty rows, pads short rows; `--latin-digits` writes ٠١٢ as 012 and ١٬٢٥٠٫٧٥ as 1,250.75 |
 | `dedupe` | keeps the first of each repeated row, comparing whole rows or `--by` some columns; `--loose` ignores case, extra spaces and Arabic spelling variants (أ/ا, ة/ه, ى/ي) |
 | `filter` | keeps rows that meet conditions like `--where "amount>500"` or `--where "city=عمان"` |
 | `select` | keeps some columns, in the order given |
@@ -136,14 +136,17 @@ download it from Artifacts.
   from the first line, so files that Excel saved with `;` (its default in many countries) work too.
 - **Numbers as people write them.** `1,250.75`, `-3.5` and `١٬٢٥٠٫٧٥` are numbers. `1,5`,
   `N/A` and `$5` are not, and a text cell never passes a number test such as `amount>0`.
+  Codes are not amounts: `id=007` doesn't match 7, and two 20-digit account numbers that differ
+  in the last digit are different.
 - **Safe output.** The result goes to `OUT.part`, which is renamed to `OUT` only once it is
-  complete. csvsift refuses to write over the file it is reading.
+  complete. csvsift refuses to write over the file it is reading, and a full disk or input that
+  breaks off halfway is an error, never a short result that looks whole.
 - **Exit codes** for scripts: 0 done, 1 a problem with the data or a file, 2 a wrong command
   line.
 
 ## Tests
 
-68 tests cover the parser (including fields that cross the 1 MiB block boundary), the
+74 tests cover the parser (including fields that cross the 1 MiB block boundary), the
 number and Arabic text rules, every command, and the whole command line run in the same
 process, Arabic file names included. CI builds with warnings as errors on GCC and MSVC, runs
 the tests under AddressSanitizer and UndefinedBehaviorSanitizer, and runs the examples above

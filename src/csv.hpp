@@ -18,6 +18,8 @@ public:
     using std::runtime_error::runtime_error;
 };
 
+inline constexpr const char* kCannotWrite = "couldn't write the result; is the disk full?";
+
 // Reads CSV records one at a time, so a file of any size needs only a small, fixed buffer.
 //
 // It follows RFC 4180: a field in double quotes may hold the delimiter, line breaks and
@@ -31,7 +33,8 @@ public:
     explicit Reader(std::istream& in, char delimiter = 0);
 
     // Reads the next record into `row`, reusing its strings to avoid new allocations.
-    // Returns false at the end of the input. Throws Error if a quoted field is never closed.
+    // Returns false at the end of the input. Throws Error if a quoted field is never closed or
+    // the input can't be read.
     bool next(Row& row);
 
     char delimiter() const { return delimiter_; }
@@ -59,7 +62,8 @@ private:
 };
 
 // The delimiter (',' ';' tab or '|') that appears most often in the first record of
-// `sample`, not counting those inside quotes. ',' when there is none.
+// `sample`, not counting those inside quotes. ',' when there is none. Blank lines before it are
+// skipped, as Reader does.
 char sniff_delimiter(std::string_view sample);
 
 // Writes records with RFC 4180 quoting and \r\n line ends.
@@ -68,6 +72,7 @@ public:
     // With `bom`, starts the output with a UTF-8 byte order mark, which Excel needs to show
     // Arabic text correctly.
     explicit Writer(std::ostream& out, char delimiter = ',', bool bom = false);
+    // Throws Error when the output takes no more, so a full disk stops the run.
     void write(const Row& row);
     // Writes Excel's "sep=X" line, which makes Excel split on this delimiter whatever its settings.
     void write_sep_line();

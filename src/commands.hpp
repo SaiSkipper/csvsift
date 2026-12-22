@@ -39,7 +39,8 @@ Counts dedupe(Reader& in, Writer& out, const std::vector<std::string>& by, bool 
 // Keeps the rows that meet every condition, or any one of them with `any`. A condition is
 // "column op value", op one of = != > >= < <= and ~ (contains). Numbers compare as numbers,
 // other text compares loosely for = != ~ and as text for the others (which orders dates
-// written 2024-03-01 correctly). A cell that isn't a number never passes a number test.
+// written 2024-03-01 correctly). Codes such as 007 or a 16-digit card number are matched by = and
+// != digit by digit. A cell that isn't a number never passes a number test.
 Counts filter(Reader& in, Writer& out, const std::vector<std::string>& conditions, bool any);
 
 // Counts how often each value of the `by` columns appears (each combination, with several

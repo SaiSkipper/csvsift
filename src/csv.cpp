@@ -1,5 +1,6 @@
 #include "csv.hpp"
 
+#include <algorithm>
 #include <array>
 
 namespace csvsift {
@@ -48,6 +49,9 @@ Reader::Reader(std::istream& in, char delimiter) : in_(in), buffer_(kBufferSize)
 // Replaces the buffer with the next block of input. Only called once the buffer is used up.
 bool Reader::fill() {
     in_.read(buffer_.data(), static_cast<std::streamsize>(buffer_.size()));
+    if (in_.bad()) {  // not the same as the end: what was read so far is only part of the data
+        throw Error("can't read the input: it is a folder, or reading it failed halfway");
+    }
     end_ = static_cast<std::size_t>(in_.gcount());
     pos_ = 0;
     return end_ > 0;
@@ -162,17 +166,27 @@ void Reader::read_quoted(std::string& field) {
 char sniff_delimiter(std::string_view sample) {
     constexpr std::array<char, 4> candidates{',', ';', '\t', '|'};
     std::array<std::size_t, 4> counts{};
+    sample.remove_prefix(std::min(sample.find_first_not_of("\r\n"), sample.size()));
     bool quoted = false;
+    bool field_start = true;  // only here does a quote open a quoted field, as in Reader
     for (const char c : sample) {
-        if (c == '"') {
-            quoted = !quoted;
-        } else if (!quoted && (c == '\n' || c == '\r')) {
+        if (quoted) {
+            quoted = c != '"';  // a doubled quote closes and opens again at once
+            field_start = !quoted;
+            continue;
+        }
+        if (c == '"' && field_start) {
+            quoted = true;
+            continue;
+        }
+        if (c == '\n' || c == '\r') {
             break;
-        } else if (!quoted) {
-            for (std::size_t i = 0; i < candidates.size(); ++i) {
-                if (c == candidates[i]) {
-                    ++counts[i];
-                }
+        }
+        field_start = false;
+        for (std::size_t i = 0; i < candidates.size(); ++i) {
+            if (c == candidates[i]) {
+                ++counts[i];
+                field_start = true;
             }
         }
     }
@@ -204,7 +218,9 @@ void Writer::write(const Row& row) {
         }
     }
     line_ += "\r\n";
-    out_.write(line_.data(), static_cast<std::streamsize>(line_.size()));
+    if (!out_.write(line_.data(), static_cast<std::streamsize>(line_.size()))) {
+        throw Error(kCannotWrite);
+    }
 }
 
 void Writer::write_sep_line() {

@@ -225,3 +225,14 @@ TEST(an_empty_input_is_an_error) {
     CHECK_THROWS(stats_of(""));
     CHECK_THROWS(dedupe("\n\n"));
 }
+
+TEST(filter_compares_codes_digit_by_digit) {
+    // A double can't tell these two apart, and 007 is not 7.
+    const std::string cards = "id\n41111111111111111112\n41111111111111111113\n";
+    CHECK_EQ(filter(cards, {"id=41111111111111111113"}).text, "id\r\n41111111111111111113\r\n");
+    CHECK_EQ(filter(cards, {"id!=41111111111111111113"}).text, "id\r\n41111111111111111112\r\n");
+    CHECK_EQ(filter("id\n007\n7\n٠٠٧\n", {"id=007"}).text, "id\r\n007\r\n٠٠٧\r\n");
+    CHECK_EQ(filter("n\n5\n5.0\n0.5\n", {"n=5"}).text, "n\r\n5\r\n5.0\r\n");
+    CHECK_EQ(filter("n\n.5\n0.50\n0\n", {"n=0.5"}).text, "n\r\n.5\r\n0.50\r\n");
+    CHECK_EQ(filter("n\n0\n0.0\n1\n", {"n=0"}).text, "n\r\n0\r\n0.0\r\n");
+}

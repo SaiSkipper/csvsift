@@ -192,3 +192,9 @@ TEST(writer_writes_a_sep_line) {
     writer.write({"a", "b"});
     CHECK_EQ(out.str(), "sep=;\r\na;b\r\n");
 }
+
+TEST(finds_the_delimiter_after_blank_lines_and_stray_quotes) {
+    CHECK_EQ(csvsift::sniff_delimiter("\n\r\na;b\n1;2\n"), ';');
+    CHECK_EQ(csvsift::sniff_delimiter("Size 5\" x,y;b;c\n"), ';');  // a quote inside a field is only text
+    CHECK_EQ(csvsift::sniff_delimiter("\"a;\"\";;\",b\n"), ',');
+}

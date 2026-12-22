@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <new>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <system_error>
@@ -207,10 +208,18 @@ void report(const Command& c, const Counts& n, std::ostream& err) {
     }
 }
 
-void execute(const Command& c, Reader& reader, std::ostream& out, std::ostream& err) {
+// Runs the command and makes sure everything reached `out`. Returns the counts to report; stats
+// has none.
+std::optional<Counts> execute(const Command& c, Reader& reader, std::ostream& out) {
+    const auto finish = [&out] {
+        if (!out.flush()) {
+            throw Error(kCannotWrite);
+        }
+    };
     if (c.name == "stats") {
         stats(reader, out);
-        return;
+        finish();
+        return std::nullopt;
     }
     Writer writer(out, reader.delimiter(), reader.had_bom());
     if (reader.had_sep_line()) {
@@ -228,7 +237,8 @@ void execute(const Command& c, Reader& reader, std::ostream& out, std::ostream& 
     } else {
         counts = select(reader, writer, c.columns);
     }
-    report(c, counts, err);
+    finish();
+    return counts;
 }
 
 void run(const Command& c, std::istream& in, std::ostream& out, std::ostream& err) {
@@ -243,7 +253,9 @@ void run(const Command& c, std::istream& in, std::ostream& out, std::ostream& er
     }
     if (c.output.empty()) {
         Reader reader(*source, c.delimiter);
-        execute(c, reader, out, err);
+        if (const std::optional<Counts> counts = execute(c, reader, out)) {
+            report(c, *counts, err);
+        }
         return;
     }
 
@@ -256,13 +268,18 @@ void run(const Command& c, std::istream& in, std::ostream& out, std::ostream& er
     }
     fs::path part = target;
     part += ".part";
+    if (c.file != "-" && fs::equivalent(part, to_path(c.file), ignored)) {
+        throw Error("'" + c.file + "' has the name csvsift writes to before it is done with '" + c.output +
+                    "'; rename it, or choose another output");
+    }
+    std::optional<Counts> counts;
     try {
         std::ofstream sink(part, std::ios::binary | std::ios::trunc);
         if (!sink) {
             throw Error("can't write '" + c.output + "'");
         }
         Reader reader(*source, c.delimiter);
-        execute(c, reader, sink, err);
+        counts = execute(c, reader, sink);
         sink.close();
         if (sink.fail()) {
             throw Error("couldn't finish writing '" + c.output + "'; is the disk full?");
@@ -277,6 +294,9 @@ void run(const Command& c, std::istream& in, std::ostream& out, std::ostream& er
     if (error) {
         fs::remove(part, ignored);
         throw Error("can't replace '" + c.output + "': " + error.message());
+    }
+    if (counts) {
+        report(c, *counts, err);
     }
 }
 

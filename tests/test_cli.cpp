@@ -3,7 +3,10 @@
 #include <fstream>
 #include <iterator>
 #include <sstream>
+#include <stdexcept>
+#include <streambuf>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "check.hpp"
@@ -196,4 +199,71 @@ TEST(count_from_standard_input) {
     CHECK_EQ(r.code, 0);
     CHECK_EQ(r.out, "city,count,share\r\nAmman,2,66.7%\r\n");
     CHECK_EQ(r.err, "csvsift: counted 3 rows: 2 different values; showing the top 1\n");
+}
+
+namespace {
+
+// Takes `room` bytes and then fails, like a disk that fills up.
+class FullDisk : public std::streambuf {
+public:
+    explicit FullDisk(std::size_t room) : room_(room) {}
+
+protected:
+    int_type overflow(int_type c) override {
+        if (room_ == 0) {
+            return traits_type::eof();
+        }
+        --room_;
+        return traits_type::not_eof(c);
+    }
+
+private:
+    std::size_t room_;
+};
+
+// Hands out `text` and then fails, like a drive that is pulled out halfway.
+class BrokenDrive : public std::streambuf {
+public:
+    explicit BrokenDrive(std::string text) : text_(std::move(text)) { setg(text_.data(), text_.data(), text_.data() + text_.size()); }
+
+protected:
+    int_type underflow() override { throw std::runtime_error("read error"); }
+
+private:
+    std::string text_;
+};
+
+}  // namespace
+
+TEST(output_that_cannot_be_written_exits_with_1) {
+    for (const std::string command : {"clean", "stats"}) {
+        std::istringstream in("a,b\n1,2\n3,4\n");
+        FullDisk disk(8);
+        std::ostream out(&disk);
+        std::ostringstream err;
+        CHECK_EQ(csvsift::run_cli({command, "-"}, in, out, err), 1);
+        CHECK_EQ(err.str(), "csvsift: couldn't write the result; is the disk full?\n");
+    }
+}
+
+TEST(input_that_stops_halfway_is_not_taken_for_the_end) {
+    Folder folder;
+    const fs::path output = folder.path / "out.csv";
+    BrokenDrive drive("a,b\n1,2\n");
+    std::istream in(&drive);
+    std::ostringstream out;
+    std::ostringstream err;
+    CHECK_EQ(csvsift::run_cli({"clean", "-", "-o", utf8(output)}, in, out, err), 1);
+    CHECK(contains(err.str(), "can't read the input"));
+    CHECK(!fs::exists(output));
+}
+
+TEST(never_uses_its_input_as_the_temporary_file) {
+    Folder folder;
+    const fs::path input = folder.path / "out.csv.part";
+    write_file(input, "a\n1\n");
+    const Run r = cli({"clean", utf8(input), "-o", utf8(folder.path / "out.csv")});
+    CHECK_EQ(r.code, 1);
+    CHECK(contains(r.err, "out.csv.part"));
+    CHECK_EQ(read_file(input), "a\n1\n");
 }
